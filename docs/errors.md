@@ -65,6 +65,8 @@ Every error uses the same envelope. Check `success` first, then branch on `code`
 | 409 | `QUOTE_MISMATCH` | Pickup or delivery point differs from the quote (200 m tolerance) |
 | 422 | `PRICING_UNAVAILABLE` | No delivery price for this route (agency keys get 400) |
 | 400 | `PRICING_ZERO_FEE` | Agency grid prices the route at zero: adjust the zone pricing |
+| 400 | `OUTSIDE_AGENCY_ZONE` | Shop key, shop delivering with its partner agency: the delivery point is outside the agency zones |
+| 422 | `NO_DELIVERY_ZONES` | Shop key, shop delivering with its partner agency: the agency has no active delivery zone yet |
 | 400 | `OUT_OF_ZONE` | Destination outside the agency zones, and the agency refuses out-of-zone deliveries |
 | 400 | `ROUTE_COUNTRY_UNKNOWN` | The trip is outside a country served by Relay (related codes are possible) |
 | 422 | `COUNTRY_NOT_SERVED` | Relay does not deliver in this country yet (`details.country_code`) |
@@ -85,7 +87,7 @@ Every error uses the same envelope. Check `success` first, then branch on `code`
 | --- | --- | --- |
 | 402 | `INSUFFICIENT_CREDITS` | Not enough credits to create the package (`details.credits_required`, `details.credits_balance`). On assign, the same code comes with status 400. |
 | 400 or 402 | `AGENCY_SUBSCRIPTION_REQUIRED` | The agency plan does not allow this |
-| 400 or 402 | `AGENCY_CREDITS_REQUIRED` | The agency has no credits left to dispatch |
+| 400 or 402 | `AGENCY_CREDITS_REQUIRED` | The agency has no credits left to dispatch. Shop key (shop delivering with its partner agency): 402 on estimate and create, ask the agency to top up |
 | 403 | `MINIMUM_DRIVERS_REQUIRED` | Assigning needs a minimum number of active drivers |
 | 403 | `FORBIDDEN` | The agency is not allowed to act on this package |
 

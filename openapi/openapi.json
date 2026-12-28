@@ -156,7 +156,7 @@
           "Packages"
         ],
         "summary": "List packages",
-        "description": "Shop keys (`rb_live_…`) may call this route. With a shop key, `packages` holds ShopPackage objects (newest first).",
+        "description": "Shop keys (`rb_live_…`) may call this route. With a shop key, `packages` holds ShopPackage objects (newest first). Agency keys: each package carries `delivery_collection` (null until the agency driver records it): `fee_amount`, `fee_method` (cash, momo, payment_link), `goods_amount` and `goods_method` (cash or momo: food or products of a cash on delivery order), `currency`, `recorded_at`, `source` (driver or payment_link).",
         "security": [
           {
             "bearerAuth": [
@@ -296,7 +296,7 @@
           "Packages"
         ],
         "summary": "Create a package",
-        "description": "Create a package for this agency. `own_fleet` does not require GPS. `platform_open` and `hybrid` require pickup and delivery coordinates; the server persists the grid fee (GET /pricing/estimate first). Send `Idempotency-Key` and/or `external_order_id` to make creates safe to retry.\n\n**Credits**: where the agency's country charges at creation, the package's credits (1 on fixed pricing, or the per-km estimate) are taken when it is created and the later driver assignment is free; not enough credits → 402 `INSUFFICIENT_CREDITS` and nothing is created. Cancelling within 15 minutes of creation (window set per country) and before pickup refunds that charge in full; after that it is kept.\n\n**Shop keys**: send a `ShopCreatePackage` body. `platform_order_id` is required and idempotent (same id again → same package, `idempotent: true`, HTTP 200). Pass the `quote_id` from GET /pricing/estimate to keep the quoted price (same shop, not expired, unused, same points within 200 m). `\"test\": true` validates and prices without creating anything (HTTP 200). 201 when created.",
+        "description": "Create a package for this agency. `own_fleet` does not require GPS. `platform_open` and `hybrid` require pickup and delivery coordinates; the server persists the grid fee (GET /pricing/estimate first). Send `Idempotency-Key` and/or `external_order_id` to make creates safe to retry.\n\n**Own price**: with `assignment_mode` `own_fleet`, send `fee_manual: true` with `delivery_fee_fcfa` to keep that fee as is (more than 0, at most 10000000). The agency grid, floor and ceiling do not apply, and the fee is not repriced after delivery. Ignored for `platform_open` and `hybrid`. Without it, nothing changes. The response echoes `fee_manual`.\n\n**Credits**: where the agency's country charges at creation, the package's credits (1 on fixed pricing, or the per-km estimate) are taken when it is created and the later driver assignment is free; not enough credits → 402 `INSUFFICIENT_CREDITS` and nothing is created. Cancelling within 15 minutes of creation (window set per country) and before pickup refunds that charge in full; after that it is kept.\n\n**Shop keys**: send a `ShopCreatePackage` body. `platform_order_id` is required and idempotent (same id again → same package, `idempotent: true`, HTTP 200). Pass the `quote_id` from GET /pricing/estimate to keep the quoted price (same shop, not expired, unused, same points within 200 m). `\"test\": true` validates and prices without creating anything (HTTP 200). 201 when created.",
         "security": [
           {
             "bearerAuth": [
@@ -586,7 +586,7 @@
           "Packages"
         ],
         "summary": "Get package by tracking code",
-        "description": "Shop keys (`rb_live_…`) may call this route. With a shop key, the path also accepts the package_id (UUID) and the data is a ShopPackage.",
+        "description": "Shop keys (`rb_live_…`) may call this route. With a shop key, the path also accepts the package_id (UUID) and the data is a ShopPackage. Agency keys: each package carries `delivery_collection` (null until the agency driver records it): `fee_amount`, `fee_method` (cash, momo, payment_link), `goods_amount` and `goods_method` (cash or momo: food or products of a cash on delivery order), `currency`, `recorded_at`, `source` (driver or payment_link).",
         "security": [
           {
             "bearerAuth": [
@@ -1768,6 +1768,7 @@
           {
             "name": "is_cod",
             "in": "query",
+            "description": "Delivery fee paid in cash to the driver (agency cash rules apply).",
             "schema": {
               "type": "boolean"
             }
@@ -2131,6 +2132,10 @@
             "type": "number",
             "minimum": 0
           },
+          "fee_manual": {
+            "type": "boolean",
+            "description": "own_fleet only: keep delivery_fee_fcfa as sent (0 < fee <= 10000000). Ignored for platform_open and hybrid."
+          },
           "is_fragile": {
             "type": "boolean"
           },
@@ -2162,10 +2167,12 @@
             ]
           },
           "is_cod": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "Delivery fee paid in cash to the driver (stored as payment_method=cod). The driver never collects the goods value: a parcel carries no amount to collect."
           },
           "payment_method": {
-            "type": "string"
+            "type": "string",
+            "description": "How the delivery fee is paid. cod or cash_on_delivery = cash to the driver. Prefer is_cod."
           },
           "external_order_id": {
             "type": "string",
@@ -2245,6 +2252,25 @@
             "type": "string",
             "format": "date-time",
             "description": "About 15 minutes after the estimate."
+          },
+          "delivered_by": {
+            "type": "string",
+            "enum": [
+              "relay",
+              "agency"
+            ],
+            "description": "`agency` when the shop delivers with its partner delivery agency: the price is the agency's price and its drivers deliver."
+          },
+          "agency_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Partner agency name when `delivered_by` is `agency`."
+          },
+          "agency_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Partner agency when `delivered_by` is `agency`."
           },
           "price_fcfa": {
             "type": "integer"
@@ -2530,6 +2556,19 @@
         "type": "object",
         "description": "Package object returned to shop keys.",
         "properties": {
+          "delivered_by": {
+            "type": "string",
+            "enum": [
+              "relay",
+              "agency"
+            ],
+            "description": "Create response only: `agency` when the shop delivers with its partner delivery agency (agency price and drivers)."
+          },
+          "agency_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Create response only: partner agency name when `delivered_by` is `agency`."
+          },
           "package_id": {
             "type": "string",
             "format": "uuid",
